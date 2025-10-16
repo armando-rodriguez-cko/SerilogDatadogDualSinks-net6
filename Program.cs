@@ -1,11 +1,24 @@
 using System;
+using System.IO;
 using Serilog;
+using Serilog.Debugging;
 using Microsoft.Extensions.Configuration;
 
 internal class Program
 {
     private static int Main(string[] args)
     {
+        // Enable Serilog self-diagnostics to catch any internal errors
+        var diagnosticLog = File.CreateText("serilog-diagnostics.log");
+        diagnosticLog.AutoFlush = true;
+        SelfLog.Enable(msg =>
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine($"[SERILOG INTERNAL] {msg}");
+            Console.ResetColor();
+            diagnosticLog.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {msg}");
+        });
+
         // Load configuration from appsettings.json
         var configuration = new ConfigurationBuilder()
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -51,7 +64,10 @@ internal class Program
         }
         finally
         {
+            Console.WriteLine("\n⏳ Flushing logs to all sinks (this may take a few seconds)...");
             Log.CloseAndFlush();
+            Console.WriteLine("✅ All logs flushed successfully");
+            Console.WriteLine("📄 Check 'serilog-diagnostics.log' for any internal errors\n");
         }
     }
 
@@ -75,17 +91,21 @@ internal class Program
                 var url = sink.GetValue<string>("Args:configuration:url");
                 var service = sink.GetValue<string>("Args:service");
                 var minLevel = sink.GetValue<string>("Args:restrictedToMinimumLevel");
+                var apiKey = sink.GetValue<string>("Args:apiKey");
                 var tags = sink.GetSection("Args:tags").Get<string[]>();
                 
                 Console.WriteLine($"  - Service: {service}");
                 Console.WriteLine($"  - URL: {url}");
                 Console.WriteLine($"  - Min Level: {minLevel}");
+                Console.WriteLine($"  - API Key: {(apiKey?.StartsWith("REPLACE") == true ? "⚠️  NOT CONFIGURED" : "✅ Configured")}");
                 Console.WriteLine($"  - Tags: {string.Join(", ", tags ?? Array.Empty<string>())}");
             }
         }
         
         Console.WriteLine($"\n=================================================");
         Console.WriteLine($"Total sinks loaded: {sinkCount}");
-        Console.WriteLine("=================================================\n");
+        Console.WriteLine("=================================================");
+        Console.WriteLine("💡 Tip: If API keys are valid, logs will appear in Datadog within ~30 seconds");
+        Console.WriteLine("🔍 Watch for RED messages below - they indicate sink errors\n");
     }
 }

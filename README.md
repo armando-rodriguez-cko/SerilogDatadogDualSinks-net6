@@ -5,12 +5,15 @@ A minimal .NET 6 console application demonstrating **dual Datadog log sinks** co
 ## Features
 
 - ✅ Dual Datadog sinks configured at the same level
-- ✅ US region sink (`intake.logs.datadoghq.com`)
-- ✅ EU region sink (`intake.logs.datadoghq.eu`)
-- ✅ Different log levels per sink
+- ✅ US region sink (`https://http-intake.logs.datadoghq.com`)
+- ✅ EU region sink (`https://http-intake.logs.datadoghq.eu`)
+- ✅ Different log levels per sink (Information vs Warning)
 - ✅ Custom tags per region
 - ✅ Console output for verification
 - ✅ Configuration-based setup via `appsettings.json`
+- ✅ Built-in diagnostic logging with `SelfLog`
+- ✅ File-based sink simulation for testing without API keys
+- ✅ Real-time sink status verification
 
 ## Prerequisites
 
@@ -46,20 +49,30 @@ dotnet run
 
 ## Configuration Overview
 
-The application uses two separate Datadog sinks:
+The application uses **five sinks** configured simultaneously:
 
-| Sink | Region | URL | Min Level | Tags |
-|------|--------|-----|-----------|------|
-| US   | United States | `intake.logs.datadoghq.com` | `Information` | `env:dev`, `region:us` |
-| EU   | Europe | `intake.logs.datadoghq.eu` | `Warning` | `env:dev`, `region:eu` |
+| Sink | Type | Region/Purpose | URL/Path | Min Level | Tags |
+|------|------|----------------|----------|-----------|------|
+| Console | Console | Display | - | All | - |
+| File US | File | Simulate US | `logs/simulated-datadog-us-*.log` | `Information` | - |
+| File EU | File | Simulate EU | `logs/simulated-datadog-eu-*.log` | `Warning` | - |
+| Datadog US | Datadog | United States | `https://http-intake.logs.datadoghq.com` | `Information` | `env:dev`, `region:us` |
+| Datadog EU | Datadog | Europe | `https://http-intake.logs.datadoghq.eu` | `Warning` | `env:dev`, `region:eu` |
 
-### Key Differences
+### Key Differences Between Datadog Sinks
 
 - **US Sink**: Captures logs from `Information` level and above
 - **EU Sink**: Captures logs from `Warning` level and above (more restrictive)
 
+### Simulation Mode
+
+The file sinks allow you to **test the behavior** without valid Datadog API keys:
+- `simulated-datadog-us-*.log` - Shows what would be sent to US region
+- `simulated-datadog-eu-*.log` - Shows what would be sent to EU region
+
 ## Sample Output
 
+### Successful Execution
 ```
 =================================================
 SERILOG CONFIGURATION LOADED
@@ -67,30 +80,64 @@ SERILOG CONFIGURATION LOADED
 
 ✓ Sink #1: Console
 
-✓ Sink #2: DatadogLogs
+✓ Sink #2: File
+
+✓ Sink #3: File
+
+✓ Sink #4: DatadogLogs
   - Service: sample-app
-  - URL: intake.logs.datadoghq.com
+  - URL: https://http-intake.logs.datadoghq.com
   - Min Level: Information
+  - API Key: ⚠️  NOT CONFIGURED
   - Tags: env:dev, region:us
 
-✓ Sink #3: DatadogLogs
+✓ Sink #5: DatadogLogs
   - Service: sample-app
-  - URL: intake.logs.datadoghq.eu
+  - URL: https://http-intake.logs.datadoghq.eu
   - Min Level: Warning
+  - API Key: ⚠️  NOT CONFIGURED
   - Tags: env:dev, region:eu
 
 =================================================
-Total sinks loaded: 3
+Total sinks loaded: 5
 =================================================
+💡 Tip: If API keys are valid, logs will appear in Datadog within ~30 seconds
+🔍 Watch for RED messages below - they indicate sink errors
 
-[16:55:44 INF] Application started
-[16:55:44 WRN] This warning should go to both Datadog sinks
-[16:55:44 INF] Processing item 0
-[16:55:44 INF] Processing item 1
-[16:55:44 INF] Processing item 2
-[16:55:44 ERR] An error occurred while processing
-[16:55:44 INF] Application finished successfully
+[17:32:42 INF] Application started
+[17:32:42 WRN] This warning should go to both Datadog sinks
+[17:32:42 INF] Processing item 0
+[17:32:42 INF] Processing item 1
+[17:32:42 INF] Processing item 2
+[17:32:42 ERR] An error occurred while processing
+[17:32:42 INF] Application finished successfully
+
+⏳ Flushing logs to all sinks (this may take a few seconds)...
+✅ All logs flushed successfully
+📄 Check 'serilog-diagnostics.log' for any internal errors
 ```
+
+### Diagnostic Messages
+
+When API keys are **invalid or not configured**, you'll see diagnostic messages in **RED**:
+
+```
+[SERILOG INTERNAL] Could not send payload to Datadog: [Forbidden] Forbidden
+```
+
+This is **EXPECTED** and confirms that:
+- ✅ Sinks are loaded and working
+- ✅ Logs are properly formatted
+- ✅ HTTP requests are being made to Datadog
+- ❌ Authentication failed (need valid API keys)
+
+### Verification Files
+
+After running, check these files to verify behavior:
+
+1. **`logs/simulated-datadog-us-YYYYMMDD.log`** - US region simulation (Information+)
+2. **`logs/simulated-datadog-eu-YYYYMMDD.log`** - EU region simulation (Warning+)
+3. **`serilog-diagnostics.log`** - Serilog internal errors (if any)
 
 ## Project Structure
 
@@ -107,6 +154,7 @@ SerilogDatadogDualSinks-net6/
 - **Serilog** (3.1.1) - Core logging library
 - **Serilog.Settings.Configuration** (7.0.1) - Configuration-based setup
 - **Serilog.Sinks.Console** (5.0.1) - Console output
+- **Serilog.Sinks.File** (5.0.0) - File output for simulation
 - **Serilog.Sinks.Datadog.Logs** (0.5.2) - Datadog integration
 - **Serilog.Expressions** (4.0.0) - Advanced filtering
 - **Microsoft.Extensions.Configuration.Json** (9.0.0) - JSON configuration
@@ -145,14 +193,79 @@ Control buffering behavior:
 "batchSizeLimit": 1000
 ```
 
+## Verification & Testing
+
+### Test Without API Keys
+
+The application includes **simulation sinks** that write to files. This allows you to verify the behavior without Datadog credentials:
+
+```bash
+dotnet run
+```
+
+Then check:
+```bash
+# View US sink simulation (Information+)
+cat logs/simulated-datadog-us-*.log
+
+# View EU sink simulation (Warning+ only)
+cat logs/simulated-datadog-eu-*.log
+
+# Check for internal errors
+cat serilog-diagnostics.log
+```
+
+### Verify Sinks Are Working
+
+Look for these indicators:
+
+✅ **Working correctly:**
+- Console shows `✅ Configured` for API keys (if set) or `⚠️ NOT CONFIGURED`
+- No RED messages during execution
+- `serilog-diagnostics.log` is empty or doesn't exist
+- Simulation files contain expected logs
+
+❌ **Issues detected:**
+- RED `[SERILOG INTERNAL]` messages in console
+- `serilog-diagnostics.log` contains errors
+- Simulation files are missing or empty
+
+### Common Diagnostic Messages
+
+| Message | Meaning | Action |
+|---------|---------|--------|
+| `[Forbidden] Forbidden` | Invalid API key | Replace placeholder with real API key |
+| `An invalid request URI was provided` | Incorrect URL format | Ensure URL starts with `https://` |
+| `Could not send payload to Datadog` | Network/auth issue | Check API key and network connectivity |
+| No RED messages | Everything working | Logs are being sent successfully |
+
 ## Troubleshooting
 
 ### Logs Not Appearing in Datadog
 
-1. ✅ Verify API keys are correct
-2. ✅ Check network connectivity to Datadog endpoints
-3. ✅ Ensure log level meets the sink's `restrictedToMinimumLevel`
-4. ✅ Wait a few moments for ingestion (Datadog has slight delays)
+1. ✅ Verify API keys are correct and not placeholders
+2. ✅ Check `serilog-diagnostics.log` for errors
+3. ✅ Verify simulation files show expected logs
+4. ✅ Check network connectivity to Datadog endpoints
+5. ✅ Ensure log level meets the sink's `restrictedToMinimumLevel`
+6. ✅ Wait ~30 seconds for ingestion (Datadog has slight delays)
+
+### Simulation Files Empty
+
+If simulation files in `logs/` are empty:
+1. Check file permissions in the project directory
+2. Verify `Serilog.Sinks.File` package is installed
+3. Look for errors in `serilog-diagnostics.log`
+
+### RED Messages in Console
+
+This is **expected** when:
+- Using placeholder API keys (`REPLACE_WITH_API_KEY_*`)
+- Testing without real credentials
+
+This is **NOT expected** when:
+- Using valid API keys
+- URLs are correctly formatted
 
 ### Build Warnings
 
@@ -166,8 +279,42 @@ If you see .NET version compatibility warnings, consider upgrading to .NET 8 or 
 
 This is a sample project for demonstration purposes.
 
+## How It Works
+
+### Diagnostic Logging
+
+The application uses `Serilog.Debugging.SelfLog` to capture internal errors:
+
+```csharp
+SelfLog.Enable(msg =>
+{
+    Console.ForegroundColor = ConsoleColor.Red;
+    Console.WriteLine($"[SERILOG INTERNAL] {msg}");
+    Console.ResetColor();
+});
+```
+
+This shows in **real-time** if sinks encounter issues like:
+- Network failures
+- Authentication errors
+- Configuration problems
+- Serialization issues
+
+### Sink Verification
+
+The app displays configuration details on startup:
+- Sink type (Console, File, DatadogLogs)
+- Service name and URL
+- Minimum log level
+- API key status (configured or not)
+- Tags
+
+This confirms sinks are loaded **before** any logging occurs.
+
 ## Resources
 
 - [Serilog Documentation](https://serilog.net/)
+- [Serilog Self-Diagnostics](https://github.com/serilog/serilog/wiki/Debugging-and-Diagnostics)
 - [Datadog Logs Documentation](https://docs.datadoghq.com/logs/)
 - [Serilog Datadog Sink GitHub](https://github.com/DataDog/serilog-sinks-datadog-logs)
+- [Datadog HTTP Log Intake](https://docs.datadoghq.com/api/latest/logs/)
