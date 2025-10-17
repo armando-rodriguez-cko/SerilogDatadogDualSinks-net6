@@ -151,14 +151,14 @@ SerilogDatadogDualSinks-net6/
 
 ## Dependencies
 
-- **Serilog** (3.1.1) - Core logging library
-- **Serilog.Settings.Configuration** (7.0.1) - Configuration-based setup
-- **Serilog.Sinks.Console** (5.0.1) - Console output
+- **Serilog** (2.10.0) - Core logging library
+- **Serilog.Settings.Configuration** (3.3.0) - Configuration-based setup
+- **Serilog.Sinks.Console** (4.0.1) - Console output
 - **Serilog.Sinks.File** (5.0.0) - File output for simulation
 - **Serilog.Sinks.Datadog.Logs** (0.5.2) - Datadog integration
-- **Serilog.Expressions** (4.0.0) - Advanced filtering
-- **Microsoft.Extensions.Configuration.Json** (9.0.0) - JSON configuration
-- **Microsoft.Extensions.Configuration.EnvironmentVariables** (9.0.0) - Environment variables
+- **Serilog.Expressions** (3.4.1) - Advanced filtering
+- **Microsoft.Extensions.Configuration.Json** (6.0.0) - JSON configuration
+- **Microsoft.Extensions.Configuration.EnvironmentVariables** (6.0.1) - Environment variables
 
 ## Advanced Configuration
 
